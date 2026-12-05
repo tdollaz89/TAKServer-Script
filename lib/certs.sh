@@ -4,6 +4,7 @@
 configure_cert_metadata() {
   local f=$TAK_DIR/certs/cert-metadata.sh
   [[ -f $f ]] || die "Missing $f"
+  task "Writing certificate settings"
   set_shell_var "$f" COUNTRY             "$CERT_COUNTRY"
   set_shell_var "$f" STATE               "$CERT_STATE"
   set_shell_var "$f" CITY                "$CERT_CITY"
@@ -26,6 +27,7 @@ generate_certs() {
   if [[ -f $files/ca.pem ]]; then
     ok "Root CA already exists — keeping it"
   else
+    task "Creating root CA '$CA_NAME'"
     tak_exec "cd /opt/tak/certs && ./makeRootCa.sh --ca-name '$CA_NAME'"
     ok "Created root CA '$CA_NAME'"
   fi
@@ -33,6 +35,7 @@ generate_certs() {
   if [[ -f $files/$SERVER_CERT_NAME.jks ]]; then
     ok "Server certificate already exists"
   else
+    task "Creating server certificate"
     tak_exec "cd /opt/tak/certs && ./makeCert.sh server '$SERVER_CERT_NAME'"
     ok "Created server certificate '$SERVER_CERT_NAME'"
   fi
@@ -41,6 +44,7 @@ generate_certs() {
     if [[ -f $files/$u.p12 ]]; then
       ok "Client certificate for $u already exists"
     else
+      task "Creating client certificate for $u"
       tak_exec "cd /opt/tak/certs && ./makeCert.sh client '$u'"
       ok "Created client certificate for $u"
     fi
@@ -65,10 +69,11 @@ configure_coreconfig() {
 
 wait_for_tak() {
   local deadline=$((SECONDS + START_TIMEOUT))
-  log "Waiting for TAK Server to listen on 8443 (up to ${START_TIMEOUT}s — first start is slow)"
+  task "Waiting for TAK Server to come up (first start is slow)"
+  log "Waiting up to ${START_TIMEOUT}s for port 8443"
   until (exec 3<>/dev/tcp/127.0.0.1/8443) 2>/dev/null; do
     if (( SECONDS > deadline )); then
-      die "TAK Server did not come up. Check logs in $TAK_DIR/logs/ (takserver-messaging.log, takserver-api.log)."
+      die "TAK Server did not come up within ${START_TIMEOUT}s. Check logs in $TAK_DIR/logs/ (takserver-messaging.log, takserver-api.log)."
     fi
     sleep 5
   done
@@ -87,6 +92,7 @@ user_manager() {
 }
 
 register_users() {
+  task "Giving the admin certificate admin rights"
   user_manager "certmod -A certs/files/admin.pem" || die "Could not register admin certificate"
   ok "admin certificate has admin rights"
 
@@ -94,6 +100,7 @@ register_users() {
   local u g group_args=''
   for g in $USER_GROUPS; do group_args+=" -g '$g'"; done
   for u in $USERS; do
+    task "Adding $u to groups"
     user_manager "certmod$group_args certs/files/$u.pem" || die "Could not add $u to groups"
     ok "$u added to groups: $USER_GROUPS"
   done

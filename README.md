@@ -1,13 +1,13 @@
 # tak-builder
 
 Builds a TAK Server from scratch with one command: OS prep, TAK install (native package or Docker),
-certificates, admin and user setup, client data packages and firewall. Based on the TAK Server 5.7
-Configuration Guide.
+certificates, admin and user setup, client data packages and firewall. Supports TAK Server 5.7, 5.8
+and 5.9, following each version's Configuration Guide.
 
 ## Quick start
 
 1. Download installers from tak.gov and drop them in `installers/` (keep as many versions as you like):
-   - `takserver_<ver>_all.deb` for Ubuntu 22.04 / Raspberry Pi OS 64-bit
+   - `takserver_<ver>_all.deb` for Ubuntu 22.04 (24.04 for 5.9+) / Raspberry Pi OS 64-bit
    - `takserver-<ver>.noarch.rpm` for Rocky / RHEL 8–9
    - `takserver-docker-<ver>.zip` for Docker on any of the above
 2. Copy this folder to the fresh server:
@@ -15,8 +15,28 @@ Configuration Guide.
 3. On the server:
    `cd ~/tak-builder && sudo ./takbuild.sh`
 
-The script detects the OS and hardware, lists only the installers that fit that machine (newest first),
-asks for anything not in the config, shows a summary, then builds the server.
+The script detects the OS and hardware and asks which TAK Server version to install (the newest one you
+have an installer for is the default). Then it asks for anything not in the config, shows a summary, and
+builds the server.
+
+While it builds, the screen shows only a progress bar, any warnings, and questions that need an answer.
+All command output goes to `takbuild.log`. If something fails, you see what it was doing, the last lines
+of the log, and where the full log is. Use `-v` to see all output scroll by instead.
+
+## Versions
+
+Each version needs different things, and the script handles them:
+
+| Version | Java | PostgreSQL | Also                                                                              |
+|---------|------|------------|-----------------------------------------------------------------------------------|
+| 5.7     | 17   | 15         |                                                                                   |
+| 5.8     | 17   | 18         | Upgrading from 5.7 runs `upgrade-db.sh` (it asks questions)                       |
+| 5.9     | 25   | 18         | Java 25 from Eclipse Temurin on Rocky/RHEL 8; opens 8090/udp (QUIC); new Docker DB volume path; Ubuntu 24.04 supported, Pi OS needs Debian 13+ |
+
+- Installing a newer version over an older native install upgrades it. Downgrading is refused.
+- On Docker, each version keeps its database in its own `db-data-<version>` folder. The script offers to
+  stop another version's running containers, which would otherwise hold the ports.
+- A version newer than 5.9 is allowed with a warning, using the 5.9 requirements.
 
 When it's done, `output/<host>-<timestamp>/` holds:
 - `packages/<user>.zip`: import into ATAK / WinTAK / iTAK to connect
@@ -43,8 +63,10 @@ sudo ./takbuild.sh -c config/client-x.conf -y     # no prompts at all
 
 ```
 -c, --config FILE     settings file layered over config/default.conf
--i, --installer FILE  skip the version menu
+-V, --version 5.9     skip the version menu (or set TAK_VERSION in the config)
+-i, --installer FILE  skip the version and installer menus
 -y, --yes             unattended
+-v, --verbose         show all command output instead of the progress bar
     --force-certs     back up existing certs and create a new CA
 ```
 

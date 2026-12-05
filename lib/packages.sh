@@ -46,6 +46,7 @@ build_packages() {
   mkdir -p "$OUTPUT_DIR/packages" "$OUTPUT_DIR/admin"
 
   for u in $USERS; do
+    task "Packaging $u.zip"
     work=$(mktemp -d)
     mkdir -p "$work/certs" "$work/MANIFEST"
     write_server_pref "$u" > "$work/certs/server.pref"

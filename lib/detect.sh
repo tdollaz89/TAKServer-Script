@@ -21,19 +21,14 @@ detect_system() {
     *)                      die "Unsupported OS: $OS_NAME" ;;
   esac
 
-  log "OS:        $OS_NAME ($ARCH)$([[ $IS_PI == 1 ]] && echo ' — Raspberry Pi')"
-  log "Hardware:  $CPU_CORES cores, ${RAM_GB} GB RAM, ${DISK_FREE_GB} GB free on /"
+  log "OS: $OS_NAME ($ARCH), Pi=$IS_PI. Hardware: $CPU_CORES cores, ${RAM_GB} GB RAM, ${DISK_FREE_GB} GB free on /"
+  say "  ${C_DIM}This machine:${C_RESET} $OS_NAME ($ARCH)$([[ $IS_PI == 1 ]] && echo ', Raspberry Pi') $G_SEP $CPU_CORES cores $G_SEP ${RAM_GB} GB RAM $G_SEP ${DISK_FREE_GB} GB free"
 }
 
-# Warn about anything outside the TAK Server 5.7 guide's supported list / minimums.
+# Check this machine against the chosen version's supported list and the guide's minimums.
 check_system() {
-  local supported=0
-  case "$OS_ID:$OS_MAJOR" in
-    ubuntu:22|rocky:8|rocky:9|rhel:8|rhel:9) supported=1 ;;
-    debian:*|raspbian:*) if [[ $IS_PI == 1 && $ARCH == aarch64 ]]; then supported=1; fi ;;
-  esac
-  if [[ $supported == 0 ]]; then
-    warn "$OS_NAME is not on the TAK Server supported list (Ubuntu 22, Rocky/RHEL 8-9, 64-bit Raspberry Pi OS)."
+  if ! os_supported_for "$TAK_VERSION"; then
+    warn "$OS_NAME is not supported by TAK Server $TAK_VERSION (supported: $(supported_os_text "$TAK_VERSION"))."
     confirm "Continue anyway?" || die "Aborted"
   fi
 
@@ -49,4 +44,39 @@ check_system() {
       TAK_SERVICE=takserver
     fi
   fi
+
+  if [[ $INSTALL_MODE == native ]]; then detect_existing_native; fi
+}
+
+# Installed takserver package as "5.8-92", or empty.
+installed_release() {
+  local v=''
+  if [[ $PKG_TYPE == deb ]]; then
+    if [[ $(dpkg-query -W -f='${Status}' takserver 2>/dev/null || true) == *' installed' ]]; then
+      v=$(dpkg-query -W -f='${Version}' takserver)
+    fi
+  elif rpm -q takserver >/dev/null 2>&1; then
+    v=$(rpm -q --qf '%{VERSION}-%{RELEASE}' takserver)
+  fi
+  printf '%s' "$v" | sed -E 's/-RELEASE-?/-/'
+}
+
+# Decide between a fresh install, keeping what's there, or upgrading it.
+detect_existing_native() {
+  EXISTING_RELEASE=$(installed_release)
+  NEEDS_DB_UPGRADE=0
+  if [[ -z $EXISTING_RELEASE ]]; then
+    INSTALL_ACTION=fresh
+  elif [[ $EXISTING_RELEASE == "$TAK_RELEASE" ]]; then
+    INSTALL_ACTION=keep
+  elif version_ge "$EXISTING_RELEASE" "$TAK_RELEASE"; then
+    die "TAK Server $EXISTING_RELEASE is already installed, which is newer than $TAK_RELEASE.
+Downgrading isn't supported. Pick $(version_mm "$EXISTING_RELEASE") or newer, or remove the installed package first."
+  else
+    INSTALL_ACTION=upgrade
+    local from
+    from=$(version_mm "$EXISTING_RELEASE")
+    if [[ $(postgres_for "$from") != "$PG_VER" ]]; then NEEDS_DB_UPGRADE=1; fi
+  fi
+  log "Existing install: ${EXISTING_RELEASE:-none} -> action: $INSTALL_ACTION"
 }

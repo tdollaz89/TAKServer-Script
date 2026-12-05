@@ -1,34 +1,6 @@
 #!/usr/bin/env bash
-# Shared helpers: logging, prompts, validation, and running commands "inside" TAK
+# Shared helpers: validation, and running commands "inside" TAK
 # (as the tak user for a native install, or via docker exec for a container install).
-
-if [[ -t 1 ]]; then
-  C_RESET=$'\e[0m' C_BOLD=$'\e[1m' C_RED=$'\e[31m' C_GREEN=$'\e[32m' C_YELLOW=$'\e[33m' C_BLUE=$'\e[34m'
-else
-  C_RESET='' C_BOLD='' C_RED='' C_GREEN='' C_YELLOW='' C_BLUE=''
-fi
-
-log()  { printf '%s[*]%s %s\n' "$C_BLUE" "$C_RESET" "$*"; }
-ok()   { printf '%s[+]%s %s\n' "$C_GREEN" "$C_RESET" "$*"; }
-warn() { printf '%s[!]%s %s\n' "$C_YELLOW" "$C_RESET" "$*" >&2; }
-die()  { printf '%s[x]%s %s\n' "$C_RED" "$C_RESET" "$*" >&2; exit 1; }
-step() { printf '\n%s==> %s%s\n' "$C_BOLD" "$*" "$C_RESET"; }
-
-# ask VAR "Question" — prompt using VAR's current value as the default.
-# Does nothing in --yes mode, so config values are used as-is.
-ask() {
-  local var=$1 question=$2 current=${!1-} reply
-  if [[ $ASSUME_YES == 1 ]]; then return 0; fi
-  read -r -p "  $question [$current]: " reply
-  if [[ -n $reply ]]; then printf -v "$var" '%s' "$reply"; fi
-}
-
-confirm() {
-  local reply
-  if [[ $ASSUME_YES == 1 ]]; then return 0; fi
-  read -r -p "$1 [y/N]: " reply
-  [[ $reply =~ ^[Yy] ]]
-}
 
 require_root() {
   if [[ $EUID -ne 0 ]]; then die "Run as root: sudo $0 $*"; fi
