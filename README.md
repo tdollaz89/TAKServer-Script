@@ -75,6 +75,18 @@ sudo ./takbuild.sh -c config/client-x.conf -y     # no prompts at all
 Safe to re-run on the same machine. An installed package, running containers and existing certificates
 are detected and kept, so re-running with more names in `USERS` just adds those users and their packages.
 
+## Certificates
+
+The script creates a root CA, then an intermediate CA signed by the root (`INTERMEDIATE_CA_NAME`,
+default `TAK-INTERMEDIATE-CA`). The server certificate is signed by the root, and every client
+certificate, admin included, is signed by the intermediate. Clients still get `truststore-root.p12`,
+which validates the server, and the server's truststore (the root) accepts the intermediate's clients.
+Set `INTERMEDIATE_CA_NAME=""` to have the root sign client certificates too.
+
+On a server built before this setting existed, re-running creates the intermediate and signs only
+*new* users with it. `--force-certs` reissues everything from a new root and intermediate (existing
+data packages then stop working).
+
 ## Hardware handling
 
 - Raspberry Pi or less than 8 GB RAM: uses the `takserver-noplugins` service (messaging + API only).
