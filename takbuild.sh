@@ -90,6 +90,8 @@ prompt_settings() {
   ask USER_GROUPS     "Groups for those users (blank = none)"
   ask CERT_PASS       "Certificate password"
   ask CA_NAME         "Root CA name"
+  ask INTERMEDIATE_CA_NAME "Intermediate CA name, signs client certs (- = root signs them)"
+  if [[ $INTERMEDIATE_CA_NAME == - ]]; then INTERMEDIATE_CA_NAME=''; fi
   ask CERT_STATE      "Cert state/province"
   ask CERT_CITY       "Cert city"
   ask CERT_ORG        "Cert organization"
@@ -102,6 +104,12 @@ prompt_settings() {
   validate_username "$SERVER_CERT_NAME"
   [[ -n $USERS ]] || die "USERS must list at least one client"
   for u in $USERS $USER_GROUPS; do validate_username "$u"; done
+  if [[ -n $INTERMEDIATE_CA_NAME ]]; then
+    validate_username "$INTERMEDIATE_CA_NAME"
+    for u in "$CA_NAME" "$SERVER_CERT_NAME" admin $USERS; do
+      if [[ $u == "$INTERMEDIATE_CA_NAME" ]]; then die "INTERMEDIATE_CA_NAME must differ from the root CA, server and user names"; fi
+    done
+  fi
   if (( ${#CERT_PASS} < 6 )); then die "CERT_PASS must be at least 6 characters"; fi
   if [[ $CERT_PASS == atakatak ]]; then warn "Using TAK's default cert password 'atakatak' — fine for a lab, change it for real use."; fi
 }
@@ -126,6 +134,7 @@ show_plan() {
     "    Service:       $service"
     "    Clients use:   $SERVER_ADDRESS:8089 (TLS)"
     "    Users:         $USERS$([[ -n $USER_GROUPS ]] && echo "  → groups: $USER_GROUPS")"
+    "    Client certs:  signed by $([[ -n $INTERMEDIATE_CA_NAME ]] && echo "intermediate CA $INTERMEDIATE_CA_NAME" || echo "root CA $CA_NAME")"
     "    Firewall:      $([[ $CONFIGURE_FIREWALL == 1 ]] && echo "open $(firewall_summary)" || echo "unchanged")"
     "    Output:        $OUTPUT_DIR"
     "")

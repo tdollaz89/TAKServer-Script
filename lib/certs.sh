@@ -40,6 +40,8 @@ generate_certs() {
     ok "Created server certificate '$SERVER_CERT_NAME'"
   fi
 
+  select_client_signing_ca
+
   for u in admin $USERS; do
     if [[ -f $files/$u.p12 ]]; then
       ok "Client certificate for $u already exists"
@@ -49,6 +51,43 @@ generate_certs() {
       ok "Created client certificate for $u"
     fi
   done
+}
+
+# makeCert.sh signs with whatever CA is in ca.pem / ca-do-not-share.key. The server cert is
+# always signed by the root; this picks the CA for the client certs made after it:
+# the intermediate if INTERMEDIATE_CA_NAME is set, otherwise the root (makeRootCa.sh keeps
+# root-ca.* copies, so the root can be put back if the setting is cleared later).
+select_client_signing_ca() {
+  local files=$TAK_DIR/certs/files src key
+
+  if [[ -z $INTERMEDIATE_CA_NAME ]]; then
+    src=root-ca key=root-ca-do-not-share.key
+  else
+    src=$INTERMEDIATE_CA_NAME key=$INTERMEDIATE_CA_NAME.key
+    if [[ -f $files/$src.pem ]]; then
+      ok "Intermediate CA '$src' already exists — keeping it"
+    else
+      task "Creating intermediate CA '$src'"
+      # makeCert.sh asks whether to make the new CA the signing CA; answer yes.
+      tak_exec "cd /opt/tak/certs && echo y | ./makeCert.sh ca '$src'"
+      [[ -f $files/$src.pem ]] || die "makeCert.sh did not create $files/$src.pem"
+      ok "Created intermediate CA '$src', signed by '$CA_NAME'"
+      local u old=''
+      for u in admin $USERS; do
+        if [[ -f $files/$u.p12 ]]; then old+=" $u"; fi
+      done
+      if [[ -n $old ]]; then
+        warn "Existing client certs are still signed by the root CA:$old. Re-run with --force-certs to reissue everything from a new CA."
+      fi
+    fi
+  fi
+
+  [[ -f $files/$src.pem ]] || { log "No $src.pem — leaving ca.pem as is"; return 0; }
+  if [[ "$(cat "$files/$src.pem")" != "$(cat "$files/ca.pem")" ]]; then
+    log "Switching the signing CA (ca.pem) to $src"
+    tak_exec "cd /opt/tak/certs/files && cp '$src.pem' ca.pem && cp '$key' ca-do-not-share.key && cp '$src-trusted.pem' ca-trusted.pem"
+  fi
+  ok "Client certificates are signed by '${INTERMEDIATE_CA_NAME:-$CA_NAME}'"
 }
 
 # Point CoreConfig at the right keystore and passwords. Edits both CoreConfig.xml and the
