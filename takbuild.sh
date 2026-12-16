@@ -135,7 +135,6 @@ show_plan() {
     "    Clients use:   $SERVER_ADDRESS:8089 (TLS)"
     "    Users:         $USERS$([[ -n $USER_GROUPS ]] && echo "  → groups: $USER_GROUPS")"
     "    Client certs:  signed by $([[ -n $INTERMEDIATE_CA_NAME ]] && echo "intermediate CA $INTERMEDIATE_CA_NAME" || echo "root CA $CA_NAME")"
-    "    Firewall:      $([[ $CONFIGURE_FIREWALL == 1 ]] && echo "open $(firewall_summary)" || echo "unchanged")"
     "    Output:        $OUTPUT_DIR"
     "")
   say "${lines[@]}"
@@ -145,10 +144,6 @@ finish() {
   phase_done
   progress_stop
   if [[ -n ${SUDO_USER:-} ]]; then chown -R "$SUDO_USER" "$OUTPUT_DIR"; fi
-  local cloud=''
-  if [[ $CONFIGURE_FIREWALL == 1 ]]; then
-    cloud="  Cloud server? Also open $(firewall_summary) in the provider's security group."
-  fi
   say "" \
     "${C_GREEN}${C_BOLD}${G_OK} TAK Server $TAK_RELEASE is up.${C_RESET}" \
     "" \
@@ -160,7 +155,8 @@ finish() {
     "" \
     "  Copy the files to your Mac with:" \
     "    scp -r ${SUDO_USER:-root}@$SERVER_ADDRESS:$OUTPUT_DIR ." \
-    "$cloud"
+    "" \
+    "  Ports:      8089, 8443, 8446/tcp${QUIC_PORT:+, $QUIC_PORT/udp} must be reachable (firewall left unchanged)."
 }
 
 main() {
@@ -193,7 +189,7 @@ main() {
   generate_certs
   configure_coreconfig
 
-  phase "Starting TAK Server" 30
+  phase "Starting TAK Server" 35
   if [[ $INSTALL_MODE == docker ]]; then restart_docker; else restart_native; fi
   wait_for_tak
 
@@ -202,9 +198,6 @@ main() {
 
   phase "Building client data packages" 5
   build_packages
-
-  phase "Configuring the firewall" 5
-  open_firewall
 
   finish
 }

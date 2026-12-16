@@ -1,7 +1,7 @@
 # tak-builder
 
 Builds a TAK Server from scratch with one command: OS prep, TAK install (native package or Docker),
-certificates, admin and user setup, client data packages and firewall. Supports TAK Server 5.7, 5.8
+certificates, admin and user setup, and client data packages. Supports TAK Server 5.7, 5.8
 and 5.9, following each version's Configuration Guide.
 
 ## Quick start
@@ -42,6 +42,11 @@ When it's done, `output/<host>-<timestamp>/` holds:
 - `packages/<user>.zip`: import into ATAK / WinTAK / iTAK to connect
 - `admin/admin.p12`: import into your browser for https://SERVER:8443
 - `takbuild.log`: full log of the run
+
+## Firewall
+
+The script does not touch the host firewall. Make sure clients can reach 8089/tcp (client TLS),
+8443/tcp (web admin) and 8446/tcp (cert enrollment), plus 8090/udp (QUIC) on 5.9+.
 
 ## Saved configs
 
