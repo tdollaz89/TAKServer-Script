@@ -84,6 +84,7 @@ on_error() {
 prompt_settings() {
   SERVER_ADDRESS=${SERVER_ADDRESS:-$(primary_ip)}
   if [[ $ASSUME_YES != 1 ]]; then section "Settings ${C_DIM}(Enter keeps the value in brackets)${C_RESET}"; fi
+  choose_service
   ask SERVER_ADDRESS  "Address clients connect to (public IP/DNS for cloud)"
   ask CONNECTION_NAME "Connection name shown in ATAK"
   ask USERS           "Client usernames (space separated)"
@@ -119,7 +120,7 @@ show_plan() {
   if [[ $INSTALL_MODE == docker ]]; then
     service="docker containers"
   else
-    service=$TAK_SERVICE
+    service="$TAK_SERVICE  ${C_DIM}($SERVICE_REASON)${C_RESET}"
     case $INSTALL_ACTION in
       keep)    action="already installed — keeping it" ;;
       upgrade) action="upgrade from $EXISTING_RELEASE$([[ $NEEDS_DB_UPGRADE == 1 ]] && echo ", migrates the database to PostgreSQL $PG_VER (asks questions)")" ;;
@@ -153,7 +154,7 @@ finish() {
     "  Build log:  $LOG_FILE" \
     "  TAK logs:   $TAK_DIR/logs/" \
     "" \
-    "  Copy the files to your Mac with:" \
+    "  Copy the files to your machine with:" \
     "    scp -r ${SUDO_USER:-root}@$SERVER_ADDRESS:$OUTPUT_DIR ." \
     "" \
     "  Ports:      8089, 8443, 8446/tcp${QUIC_PORT:+, $QUIC_PORT/udp} must be reachable (firewall left unchanged)."
@@ -177,6 +178,7 @@ main() {
   confirm "Proceed?" || die "Aborted"
   say "" "  ${C_DIM}Details are logged to $LOG_FILE${C_RESET}" ""
 
+  FAIL_HINT="To wipe this install and start over: sudo $SCRIPT_DIR/takremove.sh"
   progress_start
   phase "Preparing the system" 20
   if [[ $INSTALL_MODE == docker ]]; then prepare_docker; else prepare_native; fi

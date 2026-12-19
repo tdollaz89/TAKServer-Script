@@ -56,7 +56,9 @@ die() {
     if [[ -n $TASK_TEXT ]]; then printf '    %swhile: %s%s\n' "$C_DIM" "$TASK_TEXT" "$C_RESET" >&3; fi
     printf '\n    %sLast lines of the log:%s\n' "$C_DIM" "$C_RESET" >&3
     tail -n 12 "$LOG_FILE" | sed "s/^/    ${C_DIM}|${C_RESET} /" >&3
-    printf '\n    Full log: %s\n\n' "$LOG_FILE" >&3
+    printf '\n    Full log: %s\n' "$LOG_FILE" >&3
+    if [[ -n ${FAIL_HINT:-} ]]; then printf '    %s\n' "$FAIL_HINT" >&3; fi
+    printf '\n' >&3
     _log_line '[x]' "$msg"
   else
     printf '%s[x]%s %s\n' "$C_RED" "$C_RESET" "$msg" >&2

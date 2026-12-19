@@ -80,6 +80,30 @@ sudo ./takbuild.sh -c config/client-x.conf -y     # no prompts at all
 Safe to re-run on the same machine. An installed package, running containers and existing certificates
 are detected and kept, so re-running with more names in `USERS` just adds those users and their packages.
 
+## Starting over
+
+If a server isn't behaving, wipe TAK Server completely and build again:
+
+```
+sudo ./takremove.sh          # shows what it found; type "remove" to go ahead
+sudo ./takbuild.sh
+```
+
+It removes native installs (the package, services, `/opt/tak`, the `tak` user, the SELinux policy) and
+Docker installs (TAK containers, images, networks and `/opt/tak-docker`, database data included).
+Certificates and CoreConfig are backed up to `output/<host>-removed-<timestamp>/backup` first.
+
+PostgreSQL is removed completely if TAK is its only user. If other databases exist, only TAK's database
+(`cot`) and user are dropped. Docker, Java, package repos and earlier `output/` folders are left alone.
+
+```
+-y, --yes             no questions
+    --no-backup       skip the certificate backup
+    --purge-postgres  always remove PostgreSQL completely
+    --keep-postgres   never remove PostgreSQL, only TAK's database
+-c, --config FILE     only needed if your build config changed DOCKER_BASE_DIR / DOCKER_DB_DIR
+```
+
 ## Certificates
 
 The script creates a root CA, then an intermediate CA signed by the root (`INTERMEDIATE_CA_NAME`,
@@ -94,6 +118,8 @@ data packages then stop working).
 
 ## Hardware handling
 
-- Raspberry Pi or less than 8 GB RAM: uses the `takserver-noplugins` service (messaging + API only).
+- Raspberry Pi or less than 8 GB RAM: recommends the `takserver-noplugins` service (messaging + API only),
+  otherwise the full `takserver`. Native installs ask which one to use, with the recommendation as the
+  default; the summary shows the choice and why. `TAK_SERVICE` in a config skips the question.
 - Warns below the guide's minimums (4 cores, 8 GB RAM, 40 GB disk).
 - Two-server installs, the hardened Docker bundle and Federation Hub are not handled yet.

@@ -38,11 +38,16 @@ check_system() {
 
   # Low-resource boxes run only the messaging + API services (no plugin service).
   if [[ $TAK_SERVICE == auto ]]; then
-    if [[ $IS_PI == 1 ]] || (( RAM_GB < 8 )); then
-      TAK_SERVICE=takserver-noplugins
+    SERVICE_AUTO=1
+    if [[ $IS_PI == 1 ]]; then
+      TAK_SERVICE=takserver-noplugins SERVICE_REASON="Raspberry Pi"
+    elif (( RAM_GB < 8 )); then
+      TAK_SERVICE=takserver-noplugins SERVICE_REASON="only ${RAM_GB} GB RAM"
     else
-      TAK_SERVICE=takserver
+      TAK_SERVICE=takserver SERVICE_REASON="${RAM_GB} GB RAM"
     fi
+  else
+    SERVICE_AUTO=0 SERVICE_REASON="set in config"
   fi
 
   if [[ $INSTALL_MODE == native ]]; then detect_existing_native; fi
@@ -79,4 +84,24 @@ Downgrading isn't supported. Pick $(version_mm "$EXISTING_RELEASE") or newer, or
     if [[ $(postgres_for "$from") != "$PG_VER" ]]; then NEEDS_DB_UPGRADE=1; fi
   fi
   log "Existing install: ${EXISTING_RELEASE:-none} -> action: $INSTALL_ACTION"
+}
+
+# Offer the other service as an option; the detected one is the default. Native installs only,
+# and only when the config didn't pin TAK_SERVICE.
+choose_service() {
+  [[ $INSTALL_MODE == native && $SERVICE_AUTO == 1 && $ASSUME_YES != 1 ]] || return 0
+  local default=1
+  if [[ $TAK_SERVICE == takserver-noplugins ]]; then default=2; fi
+  say "  TAK Server services ${C_DIM}(recommended for this machine: $TAK_SERVICE, $SERVICE_REASON)${C_RESET}"
+  say "    1) takserver             full server, including the plugin service" \
+      "    2) takserver-noplugins   messaging + API only, for a Pi or under 8 GB RAM"
+  choose "Service" 2 "$default"
+  local picked
+  picked=$([[ $CHOICE == 1 ]] && echo takserver || echo takserver-noplugins)
+  if [[ $picked != "$TAK_SERVICE" ]]; then
+    TAK_SERVICE=$picked SERVICE_REASON="your choice"
+    if [[ $picked == takserver ]] && { [[ $IS_PI == 1 ]] || (( RAM_GB < 8 )); }; then
+      warn "The full server on this hardware may run short of memory. Re-run with option 2 if it's unstable."
+    fi
+  fi
 }

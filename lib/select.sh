@@ -166,7 +166,7 @@ verify_installer() {
   if [[ $valid == 0 ]]; then
     die "$(basename "$f") is not a valid package (${size_mb} MB, $( (file -b "$f" 2>/dev/null || echo 'unknown type') | cut -c1-60)).
 It is probably an incomplete download/copy, or a tak.gov login page saved under that name.
-Compare checksums with: sha256sum \"$f\"   (shasum -a 256 on a Mac), then re-download or re-copy."
+Compare checksums with: sha256sum \"$f\"   (shasum -a 256 on macOS, Get-FileHash in Windows PowerShell), then re-download or re-copy."
   fi
   log "Installer $(basename "$f") checks out (${size_mb} MB, sha256 $(sha256sum "$f" | cut -c1-16)…)"
 }
