@@ -93,17 +93,24 @@ select_client_signing_ca() {
 # Point CoreConfig at the right keystore and passwords. Edits both CoreConfig.xml and the
 # example it's generated from, whichever exist, so first start picks the settings up too.
 configure_coreconfig() {
-  local cc pass_esc
+  local cc pass_esc trust=truststore-root
   pass_esc=$(printf '%s' "$CERT_PASS" | sed -e 's/[#&]/\\&/g')
+  # Client connections (8089, 8443) must trust the CA that signs client certs. WinTAK sends only
+  # its own cert, not the chain, so with the root alone it fails "peer not verified" every 15 s.
+  # truststore-<intermediate>.jks holds the intermediate and the root, so root-signed certs still work.
+  if [[ -n $INTERMEDIATE_CA_NAME && -f $TAK_DIR/certs/files/truststore-$INTERMEDIATE_CA_NAME.jks ]]; then
+    trust=truststore-$INTERMEDIATE_CA_NAME
+  fi
   for cc in "$TAK_DIR/CoreConfig.xml" "$TAK_DIR/CoreConfig.example.xml"; do
     [[ -f $cc ]] || continue
     sed -i -E \
       -e "s#keystorePass=\"[^\"]*\"#keystorePass=\"${pass_esc}\"#g" \
       -e "s#truststorePass=\"[^\"]*\"#truststorePass=\"${pass_esc}\"#g" \
       -e "s#keystoreFile=\"certs/files/takserver\.jks\"#keystoreFile=\"certs/files/${SERVER_CERT_NAME}.jks\"#g" \
+      -e "s#truststoreFile=\"certs/files/truststore-[^\"]*\.jks\"#truststoreFile=\"certs/files/${trust}.jks\"#g" \
       "$cc"
   done
-  ok "CoreConfig TLS settings updated"
+  ok "CoreConfig TLS settings updated (client truststore: $trust.jks)"
 }
 
 wait_for_tak() {

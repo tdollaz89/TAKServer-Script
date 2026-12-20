@@ -109,7 +109,17 @@ PostgreSQL is removed completely if TAK is its only user. If other databases exi
 The script creates a root CA, then an intermediate CA signed by the root (`INTERMEDIATE_CA_NAME`,
 default `TAK-INTERMEDIATE-CA`). The server certificate is signed by the root, and every client
 certificate, admin included, is signed by the intermediate. Clients still get `truststore-root.p12`,
-which validates the server, and the server's truststore (the root) accepts the intermediate's clients.
+which validates the server. The server's client truststore (port 8089 and 8443) is set to
+`truststore-<intermediate>.jks`, which holds the intermediate and the root. That matters for WinTAK:
+it sends only its own certificate, not the chain, so a root-only truststore rejects it ("peer not
+verified") and the connection flaps. ATAK sends the chain and works either way.
+
+Data packages list the certificates on the connection itself (`caLocation0`, `certificateLocation0`, …)
+as well as app-wide, so one package imports in ATAK, WinTAK and iTAK.
+
+**Servers built before this fix:** re-run the build to update CoreConfig, or change line 59 of
+`/opt/tak/CoreConfig.xml` by hand from `truststore-root.jks` to `truststore-<intermediate>.jks`
+(not the federation line, which uses `fed-truststore.jks`) and restart TAK.
 Set `INTERMEDIATE_CA_NAME=""` to have the root sign client certificates too.
 
 On a server built before this setting existed, re-running creates the intermediate and signs only

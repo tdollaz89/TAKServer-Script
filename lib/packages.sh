@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Build per-user connection data packages (import in ATAK / WinTAK / iTAK) and collect admin files.
+# The certificate settings are given twice: per connection (the ...0 keys, which WinTAK needs, or its
+# import fails with a NullReferenceException in CheckForExistingConnection) and app-wide (older ATAK).
 
 write_server_pref() {
   local user=$1
@@ -11,6 +13,12 @@ write_server_pref() {
     <entry key="description0" class="class java.lang.String">${CONNECTION_NAME}</entry>
     <entry key="enabled0" class="class java.lang.Boolean">true</entry>
     <entry key="connectString0" class="class java.lang.String">${SERVER_ADDRESS}:8089:ssl</entry>
+    <entry key="caLocation0" class="class java.lang.String">cert/truststore-root.p12</entry>
+    <entry key="caPassword0" class="class java.lang.String">${CERT_PASS}</entry>
+    <entry key="certificateLocation0" class="class java.lang.String">cert/${user}.p12</entry>
+    <entry key="clientPassword0" class="class java.lang.String">${CERT_PASS}</entry>
+    <entry key="useAuth0" class="class java.lang.Boolean">false</entry>
+    <entry key="enrollForCertificateWithTrust0" class="class java.lang.Boolean">false</entry>
   </preference>
   <preference version="1" name="com.atakmap.app_preferences">
     <entry key="displayServerConnectionWidget" class="class java.lang.Boolean">true</entry>
